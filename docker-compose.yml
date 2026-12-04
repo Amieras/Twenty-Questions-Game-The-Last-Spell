@@ -1,0 +1,37 @@
+services:
+  db:
+    image: postgres:17
+    container_name: mystery-club-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: mystery_club
+      POSTGRES_USER: mystery
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mystery_dev_password}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - mystery_club_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mystery -d mystery_club"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  backend:
+    build: ./backend
+    env_file: ./backend/.env
+    environment:
+      DATABASE_URL: postgresql+psycopg://mystery:${POSTGRES_PASSWORD:-mystery_dev_password}@db:5432/mystery_club
+      FRONTEND_ORIGIN: http://localhost:3001
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      db: {condition: service_healthy}
+  frontend:
+    build: ./frontend
+    environment:
+      NUXT_PUBLIC_API_BASE: http://127.0.0.1:8000
+      NITRO_HOST: 0.0.0.0
+      NITRO_PORT: 3001
+    ports: ["127.0.0.1:3001:3001"]
+    depends_on: [backend]
+volumes:
+  mystery_club_pgdata:
